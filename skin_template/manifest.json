@@ -1,0 +1,28 @@
+{
+  "id": "my_pet",
+  "name": "起个名字",
+  "species": "物种",
+  "tagline": "一句话介绍这只角色",
+  "personality": "性格定位 · 例如：傲娇黏人型 · 嘴硬心软",
+  "tier": "free",
+  "colors": {
+    "body": "#A8D8EA",
+    "belly": "#FFFFFF",
+    "cheek": "#FF9EB5",
+    "outline": "#4A6270",
+    "accent": "#6BA7C4",
+    "ear_inner": "#FFC9D6"
+  },
+  "ears": "bear",
+  "pattern": "none",
+  "accessory": "bow",
+  "phrases": {
+    "greeting": ["你回来啦～", "等你很久了"],
+    "after_long_absence": ["/{hours}个小时没见，想你了", "终于回来了"],
+    "late_night": ["早点睡呀，我陪你", "夜深了，别熬太晚"],
+    "pat": ["嘿嘿，好舒服", "再摸摸～"],
+    "idle": ["我在陪着你哦", "今天也要加油"],
+    "work": ["专注点，我看着呢", "加油加油"],
+    "exit": ["明天见～", "记得回来找我"]
+  }
+}

@@ -1,0 +1,17 @@
+# 运行时数据
+data/
+*.log
+
+# 打包中间产物（exe/zip 走 Releases，不进仓库）
+release/
+deliverables/
+
+# 抠图前的原始白底大图（只保留 avatar.png）
+skins/*/Japanese_anime_illustration_*.png
+skins/*/A_realistic_pet_*.png
+skins/*/Transform_this_real_*.png
+
+# Python
+__pycache__/
+*.pyc
+*.pyo

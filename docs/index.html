@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>桌面陪伴 · 给电脑养一只会记得你的小家伙</title>
+<meta name="description" content="日系动漫桌面宠物：会记得你、会长大、会主动关心你，还能用自家猫的照片生成专属分身。Windows 双击即玩，免费开源。">
+<style>
+  :root{
+    --bg:#fffaf4; --ink:#4a3b33; --muted:#8c7366; --brand:#e2793a; --brand2:#f2a65a;
+    --card:#ffffff; --line:#f0e2d4; --soft:#fff1e4;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.7;-webkit-font-smoothing:antialiased}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1000px;margin:0 auto;padding:0 22px}
+
+  /* nav */
+  nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(12px);background:rgba(255,250,244,.86);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:62px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+  .logo img{width:38px;height:38px;object-fit:contain}
+  .nav-links{display:flex;gap:24px;font-size:14px;color:var(--muted)}
+  .nav-links a:hover{color:var(--brand)}
+  .nav-cta{background:var(--brand);color:#fff;padding:8px 18px;border-radius:999px;font-weight:700;font-size:14px;box-shadow:0 4px 14px rgba(226,121,58,.28)}
+  .nav-cta:hover{background:#d2692c}
+
+  /* hero */
+  .hero{padding:64px 0 40px;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center}
+  .badge{display:inline-flex;align-items:center;gap:6px;background:var(--soft);color:var(--brand);border:1px solid #f7d9c0;padding:5px 14px;border-radius:999px;font-size:13px;font-weight:700;margin-bottom:20px}
+  .hero h1{font-size:44px;line-height:1.25;letter-spacing:-.5px;margin-bottom:18px}
+  .hero h1 em{font-style:normal;color:var(--brand)}
+  .hero p.lead{font-size:17px;color:var(--muted);margin-bottom:28px;max-width:460px}
+  .btns{display:flex;flex-wrap:wrap;gap:12px}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:14px 26px;border-radius:14px;font-weight:700;font-size:15px;transition:.2s}
+  .btn-primary{background:var(--brand);color:#fff;box-shadow:0 8px 22px rgba(226,121,58,.3)}
+  .btn-primary:hover{transform:translateY(-2px);background:#d2692c}
+  .btn-ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+  .btn-ghost:hover{border-color:var(--brand);color:var(--brand)}
+  .hero-art{position:relative;display:flex;justify-content:center}
+  .hero-art .halo{position:absolute;width:320px;height:320px;top:10%;border-radius:50%;background:radial-gradient(circle,#ffe3c8 0%,rgba(255,227,200,0) 70%)}
+  .hero-art img{position:relative;width:300px;max-width:100%;filter:drop-shadow(0 18px 26px rgba(120,80,50,.16));animation:float 4s ease-in-out infinite}
+  .bubble{position:absolute;top:2%;right:0;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 16px;font-size:13px;color:var(--ink);box-shadow:0 8px 22px rgba(120,80,50,.1);z-index:2}
+  .bubble::after{content:"";position:absolute;bottom:-8px;left:30px;width:14px;height:14px;background:#fff;border-right:1px solid var(--line);border-bottom:1px solid var(--line);transform:rotate(45deg)}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+
+  /* section */
+  section{padding:56px 0}
+  .sec-head{text-align:center;margin-bottom:36px}
+  .sec-head .kicker{color:var(--brand);font-size:13px;font-weight:800;letter-spacing:2px;margin-bottom:8px}
+  .sec-head h2{font-size:30px;letter-spacing:-.3px}
+  .sec-head p{color:var(--muted);font-size:15px;margin-top:10px}
+
+  /* characters */
+  .chars{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .char{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:24px 20px;text-align:center;transition:.25s;box-shadow:0 6px 20px rgba(120,80,50,.04)}
+  .char:hover{transform:translateY(-5px);box-shadow:0 14px 32px rgba(120,80,50,.1)}
+  .char img{width:150px;height:150px;object-fit:contain;margin:0 auto 10px;display:block}
+  .char h3{font-size:19px;margin-bottom:4px}
+  .char .tag{display:inline-block;background:var(--soft);color:var(--brand);font-size:12px;font-weight:700;padding:3px 12px;border-radius:999px;margin-bottom:12px}
+  .char .quote{font-size:13px;color:var(--muted);background:#faf5ef;border-radius:12px;padding:10px 12px}
+
+  /* features */
+  .features{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .feat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px}
+  .feat .ico{font-size:26px;margin-bottom:10px}
+  .feat h3{font-size:17px;margin-bottom:6px}
+  .feat p{font-size:14px;color:var(--muted)}
+
+  /* showcase */
+  .showcase-box{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:26px;box-shadow:0 8px 28px rgba(120,80,50,.05)}
+  .showcase-box img{width:100%;max-width:720px;display:block;margin:0 auto;border-radius:14px}
+  .showcase-note{text-align:center;color:var(--muted);font-size:14px;margin-top:18px}
+
+  /* download */
+  .dl{background:linear-gradient(135deg,#fff1e4,#ffe4cc);border-radius:28px;padding:48px 30px;text-align:center;border:1px solid #f7d9c0}
+  .dl h2{font-size:30px;margin-bottom:10px}
+  .dl p{color:var(--muted);margin-bottom:26px}
+  .dl .btns{justify-content:center}
+  .dl small{display:block;color:var(--muted);margin-top:18px;font-size:13px}
+
+  footer{text-align:center;color:var(--muted);font-size:13px;padding:40px 0 50px;border-top:1px solid var(--line);margin-top:30px}
+  footer a{color:var(--brand)}
+
+  @media(max-width:760px){
+    .hero{grid-template-columns:1fr;text-align:center;padding-top:40px}
+    .hero p.lead{margin-left:auto;margin-right:auto}
+    .btns,.dl .btns{justify-content:center}
+    .hero-art{order:-1}
+    .bubble{right:4%}
+    .chars,.features{grid-template-columns:1fr}
+    .nav-links{display:none}
+    .hero h1{font-size:34px}
+  }
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a href="#" class="logo"><img src="assets/mochi.png" alt="logo">桌面陪伴</a>
+  <div class="nav-links">
+    <a href="#chars">角色</a><a href="#features">功能</a><a href="#custom">专属定制</a><a href="#download">下载</a>
+  </div>
+  <a href="#download" class="nav-cta">免费下载</a>
+</div></nav>
+
+<header class="wrap hero">
+  <div>
+    <span class="badge">✦ Windows 双击即玩 · 免费开源</span>
+    <h1>给电脑养一只<br><em>会记得你</em>的小家伙</h1>
+    <p class="lead">日系动漫桌宠，会摸摸头、会长大、会在深夜提醒你睡觉、会记住你离开多久。不填任何配置就能陪你，还能用自家猫的照片做出专属分身。</p>
+    <div class="btns">
+      <a class="btn btn-primary" href="https://github.com/NikkiWe1027/desktop-pet/releases/latest">⬇ 下载 Windows 版</a>
+      <a class="btn btn-ghost" href="#custom">🐾 定制专属宠物</a>
+    </div>
+  </div>
+  <div class="hero-art">
+    <div class="halo"></div>
+    <div class="bubble">你回来啦……我才没有一直盯着门口呢</div>
+    <img src="assets/mochi.png" alt="年糕 · 橘猫桌宠">
+  </div>
+</header>
+
+<section id="chars" class="wrap">
+  <div class="sec-head"><div class="kicker">MEET THE FAMILY</div><h2>三只性格迥异的小伙伴</h2><p>每只都有自己的台词库和脾气，右键随时切换</p></div>
+  <div class="chars">
+    <div class="char"><img src="assets/mochi.png" alt="年糕"><h3>年糕</h3><span class="tag">橘猫 · 慵懒嘴欠</span><div class="quote">「哟，回来啦？我还以为你把我忘了呢」</div></div>
+    <div class="char"><img src="assets/shiba.png" alt="豆包"><h3>豆包</h3><span class="tag">柴犬 · 元气黏人</span><div class="quote">「今天也要一起加油哦！摸摸头就更好啦」</div></div>
+    <div class="char"><img src="assets/bunny.png" alt="云朵"><h3>云朵</h3><span class="tag">垂耳兔 · 温柔治愈</span><div class="quote">「累了就歇一会儿吧，我陪着你」</div></div>
+  </div>
+</section>
+
+<section id="features" class="wrap">
+  <div class="sec-head"><div class="kicker">WHY IT FEELS ALIVE</div><h2>不是工具，是能养大的陪伴</h2><p>零配置离线可用，可选接入 AI 解锁真聊天</p></div>
+  <div class="features">
+    <div class="feat"><div class="ico">💗</div><h3>亲密度成长</h3><p>摸头、陪伴都会涨亲密度，5 级解锁专属称呼、撒娇动作与悄悄话，越养越黏人。</p></div>
+    <div class="feat"><div class="ico">🌙</div><h3>主动关心</h3><p>记得你几点回来、离开多久；深夜提醒早睡、久坐提醒休息，还会数着秒等你。</p></div>
+    <div class="feat"><div class="ico">📷</div><h3>一键陪伴卡片</h3><p>右键生成「立绘 + 台词 + 陪伴天数 + 等级」的精美卡片，存到桌面直接发小红书。</p></div>
+    <div class="feat"><div class="ico">💬</div><h3>AI 真聊天（可选）</h3><p>填一个 API Key 就能自由对话，它会带着名字、等级和你们的回忆回应你。</p></div>
+    <div class="feat"><div class="ico">🎨</div><h3>可插拔皮肤包</h3><p>一个文件夹就是一只新宠物：一张立绘 + 一份台词，丢进 skins/ 即生效。</p></div>
+    <div class="feat"><div class="ico">⚙️</div><h3>托盘与开机自启</h3><p>托盘图标随皮肤切换，一键开机自启，高 DPI 多显示器适配，安静待在桌面不打扰。</p></div>
+  </div>
+</section>
+
+<section id="custom" class="wrap">
+  <div class="sec-head"><div class="kicker">ONE OF A KIND</div><h2>把自家主子，养成桌面陪伴</h2><p>上传一张照片，生成一只神似它的专属动漫桌宠</p></div>
+  <div class="showcase-box">
+    <img src="assets/custom_case.png" alt="照片生成专属宠物对比">
+    <p class="showcase-note">保留毛色、花纹、项圈与神态，再加上专属名字与性格台词 · 可定制接单</p>
+  </div>
+</section>
+
+<section id="download" class="wrap">
+  <div class="dl">
+    <h2>现在就把它领回家</h2>
+    <p>下载压缩包 → 解压 → 双击 exe，无需安装 Python 或任何环境</p>
+    <div class="btns">
+      <a class="btn btn-primary" href="https://github.com/NikkiWe1027/desktop-pet/releases/latest">⬇ 下载桌面陪伴 v1</a>
+      <a class="btn btn-ghost" href="https://github.com/NikkiWe1027/desktop-pet">📦 查看源码</a>
+    </div>
+    <small>支持 Windows 10/11 · 完全离线可跑 · 记忆数据只存在你本机 · 免费开源</small>
+  </div>
+</section>
+
+<footer class="wrap">
+  Made with ♥ by <a href="https://github.com/NikkiWe1027" target="_blank">NikkiWe1027</a> · 桌面陪伴 · 给电脑养一只会记得你的小家伙
+</footer>
+</body>
+</html>
