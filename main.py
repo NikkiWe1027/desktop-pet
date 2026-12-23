@@ -25,6 +25,13 @@ from renderer import draw_pet, draw_pet_illustration
 BASE = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
 SKINS_DIR = os.path.join(BASE, "skins")
 DATA_DIR = os.path.join(BASE, "data")
+# 体型档位：窗口尺寸 / 立绘边长 / 立绘坐标 / 气泡字号
+SIZE_PRESETS = {
+    "S":  {"label": "小",   "w": 300, "h": 250, "pet": 150, "px": 75, "py": 78,  "font": 13},
+    "M":  {"label": "中",   "w": 380, "h": 340, "pet": 220, "px": 80, "py": 105, "font": 15},
+    "L":  {"label": "大",   "w": 460, "h": 430, "pet": 300, "px": 80, "py": 118, "font": 16},
+    "XL": {"label": "特大", "w": 540, "h": 510, "pet": 380, "px": 80, "py": 125, "font": 17},
+}
 W, H = 380, 340
 PET_SIZE = 220
 PET_X, PET_Y = 80, 105
@@ -89,6 +96,8 @@ gdi32.CreateCompatibleDC.argtypes = [wt.HDC]
 gdi32.CreateCompatibleDC.restype = wt.HDC
 gdi32.SelectObject.argtypes = [wt.HDC, wt.HGDIOBJ]
 gdi32.SelectObject.restype = wt.HGDIOBJ
+gdi32.DeleteObject.argtypes = [wt.HGDIOBJ]
+gdi32.DeleteObject.restype = wt.BOOL
 
 WM_LLM_RESULT = 0x0800 + 30   # 后台 LLM 线程回传结果
 WM_LLM_THINK = 0x0800 + 31    # 开始思考提示
@@ -170,6 +179,22 @@ class Layered:
                                           ctypes.byref(self.bits), None, 0)
         self.old = gdi32.SelectObject(self.dc, self.bmp)
 
+    def resize(self, w, h):
+        """重建 DIBSection 以匹配新的窗口尺寸"""
+        gdi32.SelectObject(self.dc, self.old)
+        gdi32.DeleteObject(self.bmp)
+        bmi = BITMAPINFO()
+        bmi.bmiHeader.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+        bmi.bmiHeader.biWidth = w
+        bmi.bmiHeader.biHeight = -h
+        bmi.bmiHeader.biPlanes = 1
+        bmi.bmiHeader.biBitCount = 32
+        bmi.bmiHeader.biCompression = 0
+        self.bits = ctypes.c_void_p()
+        self.bmp = gdi32.CreateDIBSection(self.dc, ctypes.byref(bmi), 0,
+                                          ctypes.byref(self.bits), None, 0)
+        self.old = gdi32.SelectObject(self.dc, self.bmp)
+
     def present(self, img):
         r, g, b, a = img.convert("RGBA").split()
         bgra = Image.merge("RGBA", (b, g, r, a)).tobytes()
@@ -207,9 +232,39 @@ class State:
         self.hwnd = None
         self.tray_ico = os.path.join(DATA_DIR, "tray.ico")
         self.llm_result = None
+        self.size = "M"
 
 
 ST = State()
+
+
+def apply_size(key):
+    """把全局尺寸变量切换到指定档位"""
+    global W, H, PET_SIZE, PET_X, PET_Y, BUBBLE_FONT
+    p = SIZE_PRESETS.get(key, SIZE_PRESETS["M"])
+    W, H = p["w"], p["h"]
+    PET_SIZE = p["pet"]
+    PET_X, PET_Y = p["px"], p["py"]
+    BUBBLE_FONT = get_font(p["font"])
+    ST.size = key if key in SIZE_PRESETS else "M"
+
+
+def set_size(key, feedback=True):
+    """运行时切换体型：更新窗口、重建画布、保存偏好"""
+    if key not in SIZE_PRESETS:
+        return
+    apply_size(key)
+    ST.cfg["size"] = key
+    brain.save_config(ST.cfg)
+    if ST.hwnd:
+        # SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE
+        user32.SetWindowPos(ST.hwnd, 0, 0, 0, W, H, 0x0002 | 0x0004 | 0x0010)
+        if ST.layered:
+            ST.layered.resize(W, H)
+        render()
+    if feedback:
+        say(f"换个体型～{SIZE_PRESETS[key]['label']}号刚好好", "happy", 3.0)
+
 
 # ---------- 窗口过程 ----------
 WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM)
@@ -350,6 +405,11 @@ def show_menu(hwnd):
         ("生成陪伴卡片", 304, 0),
         ("陪伴日记 / 亲密度", 305, 0),
         ("开机自启" + (" ✓" if desktop.is_autostart() else ""), 306, 0),
+    ]
+    for i, (key, p) in enumerate(SIZE_PRESETS.items()):
+        flag = 0x00000008 if ST.size == key else 0
+        items.append((f"体型：{p['label']}", 400 + i, flag))
+    items += [
         ("立刻说一句", 301, 0),
         ("重置记忆", 302, 0),
         ("退出", 999, 0),
@@ -384,6 +444,8 @@ def on_command(cid):
         show_diary()
     elif cid == 306:
         toggle_autostart()
+    elif 400 <= cid < 400 + len(SIZE_PRESETS):
+        set_size(list(SIZE_PRESETS)[cid - 400])
     elif cid == 999:
         shutdown()
     elif 200 <= cid < 200 + len(ST.skins):
@@ -488,8 +550,7 @@ def render():
 
 
 def main():
-    global BUBBLE_FONT
-    BUBBLE_FONT = get_font(15)
+    apply_size(ST.cfg.get("size", "M"))  # 恢复上次体型
     desktop.enable_dpi_awareness()  # 必须在创建窗口前
     hinst = kernel32.GetModuleHandleW(None)
     global _WNDPROC_REF

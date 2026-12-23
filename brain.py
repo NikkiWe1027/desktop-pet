@@ -64,7 +64,7 @@ def save_memory(mem):
 
 def load_config():
     cfg = {"api_key": "", "base_url": "https://api.openai.com/v1",
-           "model": "gpt-4o-mini", "autostart": False}
+           "model": "gpt-4o-mini", "autostart": False, "size": "M"}
     if os.path.exists(CONFIG_FILE):
         try:
             with open(CONFIG_FILE, "r", encoding="utf-8") as f:
