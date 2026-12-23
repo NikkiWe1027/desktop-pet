@@ -89,6 +89,8 @@ user32.UpdateLayeredWindow.argtypes = [wt.HWND, wt.HDC, ctypes.POINTER(wt.POINT)
 user32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
 user32.FindWindowW.argtypes = [wt.LPCWSTR, wt.LPCWSTR]
 user32.FindWindowW.restype = wt.HWND
+user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+user32.GetSystemMetrics.restype = ctypes.c_int
 gdi32.CreateDIBSection.argtypes = [wt.HDC, ctypes.POINTER(BITMAPINFO), wt.UINT,
                                    ctypes.POINTER(ctypes.c_void_p), wt.HANDLE, wt.DWORD]
 gdi32.CreateDIBSection.restype = wt.HBITMAP
@@ -206,7 +208,8 @@ class Layered:
         blend.BlendFlags = 0
         blend.SourceConstantAlpha = 255
         blend.AlphaFormat = 1  # AC_SRC_ALPHA
-        user32.UpdateLayeredWindow(self.hwnd, None, ctypes.byref(pt),
+        # pptDst 传 None：只更新内容，不改窗口位置，否则每帧都会把窗口拽回 (0,0)
+        user32.UpdateLayeredWindow(self.hwnd, None, None,
                                    ctypes.byref(size), self.dc, ctypes.byref(pt),
                                    0, ctypes.byref(blend), 0x00000002)
 
@@ -233,37 +236,94 @@ class State:
         self.tray_ico = os.path.join(DATA_DIR, "tray.ico")
         self.llm_result = None
         self.size = "M"
+        self.custom_pet = 220
 
 
 ST = State()
 
 
+def preset_from_pet(pet):
+    """由任意立绘边长推导整套窗口尺寸（与四档预设同一套比例）"""
+    pet = max(100, min(600, int(pet)))
+    # 参照 M 档 pet220 -> 窗口380x340, px80, py105 的比例
+    w = int(round(pet * 380 / 220))
+    h = int(round(pet * 340 / 220))
+    px = int(round(pet * 80 / 220))
+    py = int(round(pet * 105 / 220))
+    font = max(12, min(18, int(round(pet / 15))))
+    return {"label": f"自定义 {pet}px", "w": w, "h": h, "pet": pet,
+            "px": px, "py": py, "font": font}
+
+
 def apply_size(key):
-    """把全局尺寸变量切换到指定档位"""
+    """把全局尺寸变量切换到指定档位或自定义尺寸"""
     global W, H, PET_SIZE, PET_X, PET_Y, BUBBLE_FONT
-    p = SIZE_PRESETS.get(key, SIZE_PRESETS["M"])
+    if isinstance(key, (int, float)):
+        p = preset_from_pet(key)
+        ST.size = "CUSTOM"
+        ST.custom_pet = p["pet"]
+    else:
+        p = SIZE_PRESETS.get(key, SIZE_PRESETS["M"])
+        ST.size = key if key in SIZE_PRESETS else "M"
+        ST.custom_pet = p["pet"]
     W, H = p["w"], p["h"]
     PET_SIZE = p["pet"]
     PET_X, PET_Y = p["px"], p["py"]
     BUBBLE_FONT = get_font(p["font"])
-    ST.size = key if key in SIZE_PRESETS else "M"
 
 
-def set_size(key, feedback=True):
-    """运行时切换体型：更新窗口、重建画布、保存偏好"""
-    if key not in SIZE_PRESETS:
+def save_pos():
+    """把当前窗口位置写入配置"""
+    if not ST.hwnd:
         return
-    apply_size(key)
-    ST.cfg["size"] = key
+    r = wt.RECT()
+    user32.GetWindowRect(ST.hwnd, ctypes.byref(r))
+    ST.cfg["pos"] = [r.left, r.top]
+    brain.save_config(ST.cfg)
+
+
+def clamp_pos(x, y):
+    """限制窗口不致完全拖出屏幕（留出 60px 可抓区域）"""
+    sw = user32.GetSystemMetrics(0)
+    sh = user32.GetSystemMetrics(1)
+    x = max(-(W - 60), min(sw - 60, x))
+    y = max(0, min(sh - 60, y))
+    return x, y
+
+
+def set_size(size_key, feedback=True):
+    """运行时切换体型：更新窗口、重建画布、保存偏好"""
+    apply_size(size_key)
+    # 存配置：预设存档位名，自定义存像素数值
+    ST.cfg["size"] = ST.custom_pet if ST.size == "CUSTOM" else ST.size
     brain.save_config(ST.cfg)
     if ST.hwnd:
         # SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE
         user32.SetWindowPos(ST.hwnd, 0, 0, 0, W, H, 0x0002 | 0x0004 | 0x0010)
         if ST.layered:
             ST.layered.resize(W, H)
+        px, py = ST.cfg.get("pos") or (300, 200)
+        x, y = clamp_pos(px, py)
+        user32.SetWindowPos(ST.hwnd, 0, x, y, 0, 0, 0x0001 | 0x0004 | 0x0010)
         render()
     if feedback:
-        say(f"换个体型～{SIZE_PRESETS[key]['label']}号刚好好", "happy", 3.0)
+        label = f"自定义 {ST.custom_pet}px" if ST.size == "CUSTOM" else SIZE_PRESETS[ST.size]["label"]
+        say(f"换个体型～{label}刚好好", "happy", 3.0)
+
+
+def custom_size_dialog():
+    """弹出输入窗，让用户输入任意立绘像素大小"""
+    cur = ST.custom_pet
+    val = desktop.input_dialog("自定义大小", "输入宠物大小（100 ~ 600 之间的数字，单位 px）：\n\n推荐：150 小 / 220 中 / 300 大 / 380 特大", str(cur))
+    if val is None:
+        return
+    try:
+        pet = int(float(val.strip()))
+    except ValueError:
+        desktop.info_dialog("自定义大小", "请输入有效数字～")
+        return
+    pet = max(100, min(600, pet))
+    set_size(pet)
 
 
 # ---------- 窗口过程 ----------
@@ -409,6 +469,8 @@ def show_menu(hwnd):
     for i, (key, p) in enumerate(SIZE_PRESETS.items()):
         flag = 0x00000008 if ST.size == key else 0
         items.append((f"体型：{p['label']}", 400 + i, flag))
+    items.append((f"自定义大小…（当前 {ST.custom_pet}px）", 410,
+                  0x00000008 if ST.size == "CUSTOM" else 0))
     items += [
         ("立刻说一句", 301, 0),
         ("重置记忆", 302, 0),
@@ -446,6 +508,8 @@ def on_command(cid):
         toggle_autostart()
     elif 400 <= cid < 400 + len(SIZE_PRESETS):
         set_size(list(SIZE_PRESETS)[cid - 400])
+    elif cid == 410:
+        custom_size_dialog()
     elif cid == 999:
         shutdown()
     elif 200 <= cid < 200 + len(ST.skins):
@@ -470,8 +534,10 @@ def wndproc(hwnd, msg, wparam, lparam):
         user32.SetCapture(hwnd)
         return 0
     elif msg == 0x0202:  # WM_LBUTTONUP
-        ST.dragging = False
-        user32.ReleaseCapture()
+        if ST.dragging:
+            ST.dragging = False
+            user32.ReleaseCapture()
+            save_pos()  # 记住拖到的位置
         return 0
     elif msg == 0x0203:  # WM_LBUTTONDBLCLK
         pat()
@@ -483,8 +549,8 @@ def wndproc(hwnd, msg, wparam, lparam):
         if ST.dragging:
             pt = wt.POINT()
             user32.GetCursorPos(ctypes.byref(pt))
-            user32.SetWindowPos(hwnd, 0, pt.x - ST.drag_off[0], pt.y - ST.drag_off[1],
-                                0, 0, 0x0001 | 0x0004)  # NOSIZE | NOACTIVATE
+            x, y = clamp_pos(pt.x - ST.drag_off[0], pt.y - ST.drag_off[1])
+            user32.SetWindowPos(hwnd, 0, x, y, 0, 0, 0x0001 | 0x0004)  # NOSIZE | NOACTIVATE
         return 0
     elif msg == 0x0111:  # WM_COMMAND
         on_command(wparam & 0xFFFF)
@@ -550,7 +616,7 @@ def render():
 
 
 def main():
-    apply_size(ST.cfg.get("size", "M"))  # 恢复上次体型
+    apply_size(ST.cfg.get("size", "M"))  # 恢复上次体型（档位名或自定义 px）
     desktop.enable_dpi_awareness()  # 必须在创建窗口前
     hinst = kernel32.GetModuleHandleW(None)
     global _WNDPROC_REF
@@ -562,8 +628,10 @@ def main():
     wc.style = 0x0002 | 0x0001 | 0x0008  # HREDRAW | VREDRAW | DBLCLKS
     user32.RegisterClassW(ctypes.byref(wc))
     ex_style = 0x00080000 | 0x00000008 | 0x00000080  # LAYERED | TOPMOST | TOOLWINDOW
+    saved_pos = ST.cfg.get("pos") or (300, 200)
+    init_x, init_y = clamp_pos(saved_pos[0], saved_pos[1])
     hwnd = user32.CreateWindowExW(ex_style, "NikiDesktopPet", "DesktopPet",
-                                  0x80000000, 300, 200, W, H, None, None, hinst, None)
+                                  0x80000000, init_x, init_y, W, H, None, None, hinst, None)
     ST.hwnd = hwnd
     ST.layered = Layered(hwnd)
     user32.ShowWindow(hwnd, 5)  # SW_SHOW

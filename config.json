@@ -3,5 +3,6 @@
   "base_url": "https://api.openai.com/v1",
   "model": "gpt-4o-mini",
   "autostart": false,
-  "size": "M"
+  "size": "M",
+  "pos": null
 }
